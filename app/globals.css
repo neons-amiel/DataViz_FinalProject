@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Philippine palette — solid colors only, no gradients or glows */
+@theme {
+  --color-ph-blue: #0038a8;
+  --color-ph-blue-dark: #002a7f;
+  --color-ph-red: #ce1126;
+  --color-ph-gold: #fcd116;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-line: #e5e7eb;
+  --color-paper: #ffffff;
+  --color-wash: #f7f7f5;
+
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
