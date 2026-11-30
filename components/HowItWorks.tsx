@@ -23,9 +23,9 @@ const steps = [
 
 export default function HowItWorks() {
   return (
-    <section id="how-it-works" className="border-b border-line">
+    <section className="border-b border-line">
       <div className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-3xl font-bold tracking-tight">How it works</h2>
+        <h1 className="text-3xl font-bold tracking-tight">How it works</h1>
         <p className="mt-3 max-w-2xl text-muted">
           What took a sequence of joins, splits and filters in Tableau now runs
           as one automated pipeline.

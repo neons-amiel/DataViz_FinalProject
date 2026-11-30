@@ -1,7 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload, FileSpreadsheet, X, ArrowRight, CircleAlert } from "lucide-react";
+import {
+  Upload,
+  FileSpreadsheet,
+  X,
+  ArrowRight,
+  CircleAlert,
+  LoaderCircle,
+} from "lucide-react";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -9,32 +16,37 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function UploadBox() {
+type Props = {
+  onRun: (file: File) => void;
+  busy: boolean;
+  status: string | null;
+  error: string | null;
+};
+
+export default function UploadBox({ onRun, busy, status, error }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
   function pick(f: File | undefined) {
-    if (!f) return;
+    if (!f || busy) return;
     if (!f.name.toLowerCase().endsWith(".csv")) {
-      setError("Please choose a .csv file.");
+      setPickError("Please choose a .csv file.");
       setFile(null);
       return;
     }
-    setError(null);
+    setPickError(null);
     setFile(f);
   }
 
   function clear() {
     setFile(null);
-    setError(null);
+    setPickError(null);
     if (inputRef.current) inputRef.current.value = "";
   }
 
-  function handleRun() {
-    // TODO: send `file` to the Web Worker → Papa Parse → cleanFIES → dashboards
-  }
+  const shownError = pickError ?? error;
 
   return (
     <div className="rounded-lg border border-line bg-paper p-6">
@@ -46,13 +58,14 @@ export default function UploadBox() {
       <div
         role="button"
         tabIndex={0}
-        onClick={() => inputRef.current?.click()}
+        aria-disabled={busy}
+        onClick={() => !busy && inputRef.current?.click()}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") inputRef.current?.click();
+          if (!busy && (e.key === "Enter" || e.key === " ")) inputRef.current?.click();
         }}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragging(true);
+          if (!busy) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => {
@@ -60,19 +73,19 @@ export default function UploadBox() {
           setDragging(false);
           pick(e.dataTransfer.files?.[0]);
         }}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed px-6 py-12 text-center transition-colors ${
-          dragging
-            ? "border-ph-blue bg-wash"
-            : "border-line hover:border-ph-blue"
+        className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed px-6 py-12 text-center transition-colors ${
+          busy
+            ? "cursor-not-allowed border-line"
+            : dragging
+              ? "cursor-pointer border-ph-blue bg-wash"
+              : "cursor-pointer border-line hover:border-ph-blue"
         }`}
       >
         <Upload className="mb-3 h-8 w-8 text-ph-blue" strokeWidth={1.75} />
         <p className="font-medium">
           Drag your CSV here, or <span className="text-ph-blue underline">browse</span>
         </p>
-        <p className="mt-1 text-sm text-muted">
-          e.g. Family Income and Expenditure.csv
-        </p>
+        <p className="mt-1 text-sm text-muted">e.g. Family Income and Expenditure.csv</p>
         <input
           ref={inputRef}
           type="file"
@@ -82,10 +95,10 @@ export default function UploadBox() {
         />
       </div>
 
-      {error && (
-        <p className="mt-3 flex items-center gap-2 text-sm text-ph-red">
-          <CircleAlert className="h-4 w-4" />
-          {error}
+      {shownError && (
+        <p className="mt-3 flex items-start gap-2 text-sm text-ph-red">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{shownError}</span>
         </p>
       )}
 
@@ -96,25 +109,36 @@ export default function UploadBox() {
             <p className="truncate text-sm font-medium">{file.name}</p>
             <p className="text-xs text-muted">{formatSize(file.size)}</p>
           </div>
-          <button
-            type="button"
-            onClick={clear}
-            aria-label="Remove file"
-            className="rounded p-1 text-muted hover:text-ph-red"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {!busy && (
+            <button
+              type="button"
+              onClick={clear}
+              aria-label="Remove file"
+              className="rounded p-1 text-muted hover:text-ph-red"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       )}
 
       <button
         type="button"
-        onClick={handleRun}
-        disabled={!file}
+        onClick={() => file && onRun(file)}
+        disabled={!file || busy}
         className="mt-5 flex w-full items-center justify-center gap-2 rounded-md bg-ph-blue px-4 py-3 font-semibold text-white transition-colors hover:bg-ph-blue-dark disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
       >
-        Clean &amp; visualize
-        <ArrowRight className="h-4 w-4" />
+        {busy ? (
+          <>
+            <LoaderCircle className="h-4 w-4 animate-spin" />
+            {status ?? "Working…"}
+          </>
+        ) : (
+          <>
+            Clean &amp; visualize
+            <ArrowRight className="h-4 w-4" />
+          </>
+        )}
       </button>
     </div>
   );
