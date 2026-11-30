@@ -1,25 +1,184 @@
-/**
- * cleanFIES.ts
- *
- * Automated version of the cleaning process that produced CSCI_177i_Final_Clean.csv.
- * Input: raw rows from Papa Parse. Output: cleaned rows + a log of what each step did.
- *
- * TODO: implement the steps listed in components/PipelineSteps.tsx.
- */
+import Papa from "papaparse";
 
-export type RawRow = Record<string, string | number | null>;
 export type CleanRow = Record<string, string | number | null>;
 
-export type StepLog = {
-  step: string;
-  message: string;
-};
+// Lookup tables and field order from Dataset Cleaning.tflx.
+const regions = new Map([
+  ["NCR", ["Luzon", "National Capital Region"]],
+  ["CAR", ["Luzon", "Cordillera Administrative Region"]],
+  ["I", ["Luzon", "Ilocos Region"]],
+  ["II", ["Luzon", "Cagayan Valley"]],
+  ["III", ["Luzon", "Central Luzon"]],
+  ["IVA", ["Luzon", "CALABARZON"]],
+  ["IVB", ["Luzon", "MIMAROPA"]],
+  ["V", ["Luzon", "Bicol Region"]],
+  ["VI", ["Visayas", "Western Visayas"]],
+  ["VII", ["Visayas", "Central Visayas"]],
+  ["VIII", ["Visayas", "Eastern Visayas"]],
+  ["IX", ["Mindanao", "Zamboanga Peninsula"]],
+  ["X", ["Mindanao", "Northern Mindanao"]],
+  ["XI", ["Mindanao", "Davao Region"]],
+  ["XII", ["Mindanao", "SOCCSKSARGEN"]],
+  ["Caraga", ["Mindanao", "Caraga"]],
+  ["ARMM", ["Mindanao", "Autonomous Region in Muslim Mindanao"]],
+]);
 
-export type CleanResult = {
-  rows: CleanRow[];
-  log: StepLog[];
-};
+const incomeBands = [
+  [0, 109_200, "Poor"],
+  [109_200, 218_400, "Low-income class"],
+  [218_400, 436_800, "Lower middle-income class"],
+  [436_800, 764_400, "Middle middle-income class"],
+  [764_400, 1_310_400, "Upper middle-income class"],
+  [1_310_400, 2_184_000, "Upper-income class"],
+  [2_184_000, 20_000_000, "Rich"],
+] as const;
 
-export function cleanFIES(rows: RawRow[]): CleanResult {
-  return { rows: rows as CleanRow[], log: [] };
+const incomeField = "Total Household Income";
+const educationField = "Household Head Highest Grade Completed";
+const occupationField = "Household Head Occupation";
+
+const surveyFields = [
+  [incomeField, "integer"],
+  ["Main Source of Income", "text"],
+  ["Household Head Age", "integer"],
+  [educationField, "text"],
+  ["Household Head Job or Business Indicator", "text"],
+  [occupationField, "text"],
+  ["Household Head Class of Worker", "text"],
+  ["Type of Household", "text"],
+  ["Total Number of Family members", "integer"],
+  ["Total number of family members employed", "integer"],
+  ["Total Food Expenditure", "integer"],
+  ["Total Rice Expenditure", "integer"],
+  ["Meat Expenditure", "integer"],
+  ["Bread and Cereals Expenditure", "integer"],
+  ["Total Fish and  marine products Expenditure", "integer"],
+  ["Fruit Expenditure", "integer"],
+  ["Vegetables Expenditure", "integer"],
+  ["Restaurant and hotels Expenditure", "integer"],
+  ["Alcoholic Beverages Expenditure", "integer"],
+  ["Tobacco Expenditure", "integer"],
+  ["Clothing, Footwear and Other Wear Expenditure", "integer"],
+  ["Housing and water Expenditure", "integer"],
+  ["Imputed House Rental Value", "integer"],
+  ["Medical Care Expenditure", "integer"],
+  ["Transportation Expenditure", "integer"],
+  ["Communication Expenditure", "integer"],
+  ["Education Expenditure", "integer"],
+  ["Miscellaneous Goods and Services Expenditure", "integer"],
+  ["Special Occasions Expenditure", "integer"],
+  ["Crop Farming and Gardening expenses", "integer"],
+  ["Total Income from Entrepreneurial Acitivites", "integer"],
+] as const;
+
+function parseInteger(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(trimmed)) return null;
+  const number = Number(trimmed.replaceAll(",", ""));
+  return Number.isSafeInteger(number) ? number : null;
+}
+
+/**
+ * Clean a raw FIES CSV in the browser using the Tableau Prep rules.
+ *
+ * @param file A CSV File from a file input or a drop event.
+ * @returns The cleaned rows, or an empty array if no rows match the rules.
+ * @throws Rejects if the file cannot be read, the CSV is malformed, or required
+ * columns are missing.
+ *
+ * @example
+ * ```ts
+ * import { cleanFIES } from "@/lib/cleanFIES";
+ *
+ * // Inside an async file input handler
+ * const file = event.currentTarget.files?.[0];
+ * if (file) {
+ *   const rows = await cleanFIES(file);
+ *   console.log(rows);
+ * }
+ * ```
+ */
+export async function cleanFIES(file: File): Promise<CleanRow[]> {
+  const csv = await file.text().catch((cause: unknown) => {
+    throw new Error("Could not read the FIES CSV file.", { cause });
+  });
+  const { data, errors } = Papa.parse<string[]>(csv, {
+    delimiter: ",",
+    skipEmptyLines: true,
+  });
+
+  if (errors.length > 0) {
+    throw new Error(`Invalid FIES CSV: ${errors[0].message}`);
+  }
+
+  const headers = data[0];
+  if (!headers) throw new Error("The FIES CSV is missing its header row.");
+
+  const headerNames = new Set(headers);
+  if (headerNames.size !== headers.length) {
+    throw new Error("The FIES CSV contains duplicate column names.");
+  }
+
+  const requiredFields = ["Region", ...surveyFields.map(([field]) => field)];
+  const missingFields = requiredFields.filter((field) => !headerNames.has(field));
+  if (missingFields.length > 0) {
+    throw new Error(`Missing required FIES columns: ${missingFields.join(", ")}`);
+  }
+
+  const regionIndex = headers.indexOf("Region");
+  const incomeIndex = headers.indexOf(incomeField);
+  const educationIndex = headers.indexOf(educationField);
+  const occupationIndex = headers.indexOf(occupationField);
+  const outputFields = surveyFields.map(([field, type]) => ({
+    field,
+    type,
+    index: headers.indexOf(field),
+  }));
+  const cleanedRows: CleanRow[] = [];
+
+  for (let index = 1; index < data.length; index++) {
+    const row = data[index];
+    if (row.length !== headers.length) {
+      throw new Error(
+        `Invalid FIES CSV at record ${index + 1}: expected ${headers.length} fields, found ${row.length}.`,
+      );
+    }
+
+    const regionCode = row[regionIndex].split("-", 1)[0].trim();
+    const region = regions.get(regionCode);
+    if (!region) continue;
+
+    const income = parseInteger(row[incomeIndex]);
+    if (income === null) continue;
+    const band = incomeBands.find(([min, max]) => income >= min && income < max);
+    if (!band) continue;
+
+    const occupation = row[occupationIndex];
+    if (!row[educationIndex].trim() || !occupation.trim()) continue;
+
+    const [islandGroup, regionName] = region;
+    const cleaned: CleanRow = {
+      "Island Group": islandGroup,
+      "Region Code": regionCode,
+      "Region Name": regionName,
+      "Income classification": band[2],
+    };
+
+    for (const { field, type, index: fieldIndex } of outputFields) {
+      const value = row[fieldIndex];
+      if (field === incomeField) {
+        cleaned[field] = income;
+      } else if (field === occupationField && occupation === "NA") {
+        cleaned[field] = "Unemployed";
+      } else if (type === "integer") {
+        cleaned[field] = parseInteger(value);
+      } else {
+        cleaned[field] = value.trim() ? value : null;
+      }
+    }
+
+    cleanedRows.push(cleaned);
+  }
+
+  return cleanedRows;
 }
