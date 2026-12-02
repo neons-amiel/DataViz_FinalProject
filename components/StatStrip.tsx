@@ -1,8 +1,8 @@
 const stats = [
-  { value: "41,544", label: "households in" },
-  { value: "392", label: "invalid rows removed" },
-  { value: "60 → 42", label: "columns kept for analysis" },
+  { value: "41,544", label: "households in, 41,544 out" },
+  { value: "60 → 35", label: "columns kept for analysis" },
   { value: "17", label: "regions, 3 island groups" },
+  { value: "7", label: "PSA income classes added" },
 ];
 
 export default function StatStrip() {

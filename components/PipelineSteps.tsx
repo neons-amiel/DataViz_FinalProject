@@ -1,36 +1,28 @@
 import {
   ShieldCheck,
-  Hash,
-  SpellCheck,
-  Map as MapIcon,
-  Tractor,
-  Calendar,
-  Layers,
-  Users,
-  GraduationCap,
-  Briefcase,
-  Utensils,
-  Funnel,
+  Scissors,
   Columns3,
+  UserX,
+  Briefcase,
+  Map as MapIcon,
+  Layers,
+  Funnel,
+  ListOrdered,
   type LucideIcon,
 } from "lucide-react";
 
 type Step = { icon: LucideIcon; name: string; detail: string };
 
 const steps: Step[] = [
-  { icon: ShieldCheck, name: "Validate schema", detail: "Stop early if any of the 37 required FIES columns are missing." },
-  { icon: Hash, name: "Read numbers", detail: "Income, spending and household counts parsed as numbers." },
-  { icon: SpellCheck, name: "Fix typos & spacing", detail: "“Zasmboanga” → “Zamboanga”, “Enterpreneurial” → “Entrepreneurial”, stray spaces." },
-  { icon: Briefcase, name: "Label missing values", detail: "Heads with no job get “No Occupation” / “No Job/Business”." },
-  { icon: MapIcon, name: "Add Island Group", detail: "Map each region to Luzon, Visayas or Mindanao." },
-  { icon: Tractor, name: "Recode agricultural flag", detail: "Codes 0 / 1 / 2 become readable labels." },
-  { icon: Calendar, name: "Monthly household income", detail: "Yearly income ÷ 12." },
-  { icon: Layers, name: "Income bracket", detail: "Six monthly bands, from Below 10k to 120k and above." },
-  { icon: Users, name: "Head age group", detail: "Below 30, 30–44, 45–59, 60 and above." },
-  { icon: GraduationCap, name: "Group education", detail: "46 raw values collapsed into 9 readable levels." },
-  { icon: Utensils, name: "Food share", detail: "Food expenditure ÷ total household income." },
-  { icon: Funnel, name: "Remove invalid rows", detail: "Food spending ≥ income, more employed or children than members, head under 15." },
-  { icon: Columns3, name: "Select & order columns", detail: "Keep the 42 columns used for the income-and-spending analysis." },
+  { icon: ShieldCheck, name: "Validate schema", detail: "Stop early if any of the 32 required FIES columns are missing." },
+  { icon: Scissors, name: "Split region", detail: "“IVA - CALABARZON” → Region Code “IVA”; stray spaces trimmed." },
+  { icon: Columns3, name: "Remove irrelevant columns", detail: "Housing, utilities & appliances, kid counts and the agricultural flag." },
+  { icon: UserX, name: "Remove head sex & marital status", detail: "Not used in the income-and-spending analysis." },
+  { icon: Briefcase, name: "Relabel missing occupation", detail: "Occupation “NA” becomes “Unemployed”." },
+  { icon: MapIcon, name: "Add Island Group & Region Name", detail: "Join to PSA's 17-region list — fixes “Zasmboanga”, expands “NCR”, “CAR”, “ARMM”." },
+  { icon: Layers, name: "Add income classification", detail: "Join yearly income to PSA's 7 classes, Poor to Rich." },
+  { icon: Funnel, name: "Remove blank education / occupation", detail: "Rows missing either value are dropped." },
+  { icon: ListOrdered, name: "Select & order columns", detail: "35 columns in a fixed order — the same layout as DataSet_Updated.csv." },
 ];
 
 export default function PipelineSteps() {
@@ -39,8 +31,7 @@ export default function PipelineSteps() {
       <div className="mx-auto max-w-6xl px-6 py-20">
         <h2 className="text-3xl font-bold tracking-tight">Cleaning pipeline</h2>
         <p className="mt-3 max-w-2xl text-muted">
-          Every upload goes through the same steps, in the same order, so every
-          dashboard uses the same definitions.
+          The same steps as our Tableau Prep flow, in the same order — run automatically on every upload.
         </p>
         <ol className="mt-12 grid gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-2">
           {steps.map(({ icon: Icon, name, detail }, i) => (

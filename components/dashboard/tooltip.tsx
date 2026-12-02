@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { PH, pct, shortBracket } from "@/lib/format";
+import { PH, pct } from "@/lib/format";
 
 /** Shared look for every chart tooltip: light grey card, dark text, always on top. */
 export const TOOLTIP = {
@@ -27,7 +27,7 @@ export function MixTooltip({ active, payload, label }: Props) {
       className="rounded-md border border-line px-3 py-2 text-[13px] text-ink"
       style={{ backgroundColor: "#F3F4F6" }}
     >
-      <p className="mb-1.5 font-semibold">Monthly income: {shortBracket(label)}</p>
+      <p className="mb-1.5 font-semibold">{String(label)}</p>
       <ul className="space-y-0.5">
         {items.map((item) => (
           <li key={String(item.name)} className="flex items-center gap-2">

@@ -44,7 +44,7 @@ export async function processFile(
 
   onStatus("Comparing raw and cleaned data…");
   await nextFrame();
-  const comparison = compareRawVsClean(rows, result.rows);
+  const comparison = compareRawVsClean(rows, result.rows, headers.length);
 
   return { fileName: file.name, result, comparison };
 }

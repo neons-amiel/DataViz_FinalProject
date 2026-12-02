@@ -10,7 +10,7 @@ const steps = [
   {
     icon: ListChecks,
     title: "Clean",
-    body: "Our pipeline fixes typos, groups categories, adds derived fields, and removes invalid rows — no manual steps.",
+    body: "Our pipeline standardises region names, adds PSA income classes, relabels missing occupations and drops out-of-scope columns — no manual steps.",
     accent: "bg-ph-red",
   },
   {

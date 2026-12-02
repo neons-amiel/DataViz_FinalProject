@@ -5,233 +5,227 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Legend,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowDown, ArrowUp, Minus } from "lucide-react";
+import { ArrowRight, CircleCheck } from "lucide-react";
 import ChartCard from "./ChartCard";
 import { TOOLTIP } from "./tooltip";
-import { OVERFLOW_BIN, type Comparison } from "@/lib/compare";
+import type { Comparison, OccupationCount } from "@/lib/compare";
 import type { RemovalBreakdown } from "@/lib/cleanFIES";
-import { PH, count, pct } from "@/lib/format";
+import { ISLAND_COLORS, PH, count, shortClass } from "@/lib/format";
 
 type Props = { comparison: Comparison; removed: RemovalBreakdown };
 
 const axis = { fontSize: 12, fill: PH.muted };
 
+function OccupationList({ title, items }: { title: string; items: OccupationCount[] }) {
+  const max = Math.max(...items.map((i) => i.households), 1);
+  return (
+    <div>
+      <p className="mb-3 text-sm font-semibold">{title}</p>
+      <ul className="space-y-2.5">
+        {items.map((i) => (
+          <li key={i.occupation}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className={`truncate ${i.changed ? "font-semibold" : ""}`} title={i.occupation}>
+                {i.occupation === "NA" ? "“NA”" : i.occupation}
+              </span>
+              <span className="shrink-0 tabular-nums text-muted">{count(i.households)}</span>
+            </div>
+            <div className="mt-1 h-2 rounded bg-wash">
+              <div
+                className="h-2 rounded"
+                style={{
+                  width: `${(i.households / max) * 100}%`,
+                  background: i.changed ? (i.occupation === "NA" ? PH.red : PH.blue) : PH.raw,
+                }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function CleaningImpact({ comparison: c, removed }: Props) {
-  const rawTop = [...c.regions].sort((a, b) => a.rawRank - b.rawRank)[0];
-  const cleanTop = c.regions[0];
-  const moved = c.regions.filter((r) => r.rawRank !== r.cleanRank).length;
-  const totalRemoved = removed.reduce((s, r) => s + r.count, 0);
+  const fixedLabels = c.regionLabels.filter((r) => r.change !== "No change").length;
+  const rowsRemoved = removed.reduce((s, r) => s + r.count, 0);
+  const columnsRemoved = c.removedColumnGroups.reduce((s, g) => s + g.columns.length, 0);
+
+  const tiles = [
+    { value: `${count(c.rows.raw)} → ${count(c.rows.clean)}`, label: rowsRemoved ? `households (${count(rowsRemoved)} removed)` : "households — every record passed the checks" },
+    { value: `${c.columns.raw} → ${c.columns.clean}`, label: "columns — out-of-scope fields dropped, new fields added" },
+    { value: `${fixedLabels} of ${c.regionLabels.length}`, label: "region labels standardised" },
+    { value: count(c.relabelledOccupations), label: "“NA” occupations relabelled “Unemployed”" },
+  ];
 
   return (
     <section className="border-b border-line bg-wash">
-      <div className="mx-auto max-w-6xl px-6 py-16">
-        <h2 className="text-2xl font-bold tracking-tight">
-          Same chart, different conclusion
-        </h2>
+      <div className="mx-auto max-w-6xl px-6 py-12">
+        <h2 className="text-2xl font-bold tracking-tight">From raw survey file to analysis-ready table</h2>
         <p className="mt-3 max-w-3xl text-muted">
-          Every chart here is computed twice — once on the raw upload, once on the cleaned data.
-          The raw file can draw the same dashboards, but some of them give the wrong answer.
+          The cleaning doesn&rsquo;t change anyone&rsquo;s income or spending. It makes the file
+          consistent and readable: standard region names, PSA income classes, explicit labels and
+          only the columns the analysis needs.
         </p>
 
-        {/* Headline */}
-        {rawTop && cleanTop && rawTop.code !== cleanTop.code && (
-          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2">
-            <div className="bg-paper p-6">
-              <p className="text-sm font-medium text-muted">Raw data says the most food-burdened region is</p>
-              <p className="mt-2 text-2xl font-bold">{rawTop.region}</p>
-              <p className="mt-1 text-sm text-muted">
-                {pct(rawTop.raw)} of income on food — inflated by impossible rows
-              </p>
+        {/* Summary tiles */}
+        <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
+          {tiles.map((t) => (
+            <div key={t.label} className="bg-paper p-5">
+              <p className="text-2xl font-bold tabular-nums">{t.value}</p>
+              <p className="mt-1 text-sm text-muted">{t.label}</p>
             </div>
-            <div className="border-l-4 border-ph-blue bg-paper p-6">
-              <p className="text-sm font-medium text-muted">Cleaned data shows it is actually</p>
-              <p className="mt-2 text-2xl font-bold text-ph-blue">{cleanTop.region}</p>
-              <p className="mt-1 text-sm text-muted">
-                {pct(cleanTop.clean)} of income on food · {moved} of {c.regions.length} regions
-                change rank after cleaning
-              </p>
-            </div>
-          </div>
-        )}
+          ))}
+        </div>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          {/* Food share by region, raw vs clean */}
-          <ChartCard
-            title="Food share of income by region"
-            subtitle="Average share of household income spent on food — raw vs cleaned"
-            insight={
-              <>
-                Grey bars include households that spent more on food than they earned. They sit
-                mostly in a few regions, which pushes those regions up the ranking.
-              </>
-            }
-          >
-            <ResponsiveContainer width="100%" height={520}>
-              <BarChart
-                data={c.regions}
-                layout="vertical"
-                margin={{ left: 8, right: 24, top: 4, bottom: 4 }}
-                barGap={2}
-              >
-                <CartesianGrid horizontal={false} stroke={PH.grid} />
-                <XAxis
-                  type="number"
-                  tick={axis}
-                  tickFormatter={(v) => pct(Number(v), 0)}
-                  domain={[0, "auto"]}
-                />
-                <YAxis type="category" dataKey="region" tick={axis} width={150} interval={0} />
-                <Tooltip
-                  {...TOOLTIP}
-                  formatter={(v) => pct(Number(v))}
-                  labelFormatter={(label) => {
-                    const r = c.regions.find((x) => x.region === label);
-                    return r ? `${label} (raw label: "${r.rawLabel}")` : String(label);
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="raw" name="Raw" fill={PH.raw} barSize={9} />
-                <Bar dataKey="clean" name="Cleaned" fill={PH.blue} barSize={9} />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartCard>
-
-          {/* Rank changes */}
-          <ChartCard
-            title="Ranking before and after"
-            subtitle="Rank by food share (1 = highest share of income on food)"
-          >
-            <table className="w-full text-sm">
+        {/* Region labels */}
+        <ChartCard
+          className="mt-6"
+          title="Region labels: before and after"
+          subtitle="The raw Region text is split into a code, then joined to PSA's region list for a clean name and island group"
+          insight="Without this, a map or region chart would show “Zasmboanga”, treat “ ARMM” (with a leading space) as its own label, and mix codes with full names."
+        >
+          <div className="overflow-x-auto px-2">
+            <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-muted">
-                  <th className="px-2 py-2 font-medium">Region</th>
-                  <th className="px-2 py-2 text-right font-medium">Raw</th>
-                  <th className="px-2 py-2 text-right font-medium">Clean</th>
+                  <th className="px-2 py-2 font-medium">Raw label</th>
                   <th className="px-2 py-2" />
+                  <th className="px-2 py-2 font-medium">Code</th>
+                  <th className="px-2 py-2 font-medium">Region name</th>
+                  <th className="px-2 py-2 font-medium">Island group</th>
+                  <th className="px-2 py-2 font-medium">Change</th>
                 </tr>
               </thead>
               <tbody>
-                {c.regions.map((r) => {
-                  const delta = r.rawRank - r.cleanRank;
+                {c.regionLabels.map((r) => {
+                  const changed = r.change !== "No change";
                   return (
-                    <tr key={r.code} className="border-t border-line">
-                      <td className="px-2 py-1.5">{r.region}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums text-muted">#{r.rawRank}</td>
-                      <td className="px-2 py-1.5 text-right font-semibold tabular-nums">
-                        #{r.cleanRank}
+                    <tr key={r.raw} className={`border-t border-line ${changed ? "bg-wash" : ""}`}>
+                      <td className="px-2 py-1.5">
+                        <code className="whitespace-pre rounded bg-paper px-1 text-xs">&ldquo;{r.raw}&rdquo;</code>
                       </td>
-                      <td className="w-14 px-2 py-1.5">
-                        {delta > 0 ? (
-                          <span className="flex items-center gap-0.5 text-xs font-semibold text-ph-blue">
-                            <ArrowUp className="h-3.5 w-3.5" />
-                            {delta}
-                          </span>
-                        ) : delta < 0 ? (
-                          <span className="flex items-center gap-0.5 text-xs font-semibold text-ph-red">
-                            <ArrowDown className="h-3.5 w-3.5" />
-                            {-delta}
-                          </span>
-                        ) : (
-                          <Minus className="h-3.5 w-3.5 text-line" />
-                        )}
+                      <td className="px-1 py-1.5 text-muted">
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </td>
+                      <td className="px-2 py-1.5 font-medium">{r.code}</td>
+                      <td className="px-2 py-1.5">{r.name}</td>
+                      <td className="px-2 py-1.5">
+                        <span className="flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5" style={{ background: ISLAND_COLORS[r.island] ?? PH.raw }} />
+                          {r.island}
+                        </span>
+                      </td>
+                      <td className={`px-2 py-1.5 ${changed ? "font-semibold text-ph-red" : "text-muted"}`}>
+                        {r.change}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </ChartCard>
-        </div>
+          </div>
+        </ChartCard>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          {/* Histogram */}
+          {/* Income classes */}
           <ChartCard
-            title="Households by food share"
-            subtitle="Number of households in each food-share band"
+            title="New field: PSA income classification"
+            subtitle="Households in each class, from yearly income and PSA's thresholds"
+            insight="The raw file only has a peso amount. Joining PSA's income thresholds turns it into seven classes that every dashboard can group by."
+          >
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={c.incomeClasses} margin={{ left: 8, right: 16, top: 20, bottom: 4 }}>
+                <CartesianGrid vertical={false} stroke={PH.grid} />
+                <XAxis dataKey="cls" tick={axis} interval={0} tickFormatter={shortClass} />
+                <YAxis tick={axis} tickFormatter={(v) => count(Number(v))} width={56} />
+                <Tooltip {...TOOLTIP} formatter={(v) => count(Number(v))} labelFormatter={(l) => String(l)} />
+                <Bar dataKey="households" name="Households" fill={PH.blue}>
+                  <LabelList dataKey="households" position="top" formatter={(v) => count(Number(v))} style={{ fontSize: 11, fill: PH.ink }} />
+                  {c.incomeClasses.map((d) => (
+                    <Cell key={d.cls} fill={d.cls === "Poor" ? PH.red : PH.blue} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </ChartCard>
+
+          {/* Occupations */}
+          <ChartCard
+            title="Missing occupation made explicit"
+            subtitle="Most common household-head occupations"
             insight={
               <>
-                {count(c.rawOver100)} raw households spend 100% or more of their income on food —
-                one at {pct(c.rawMaxFoodShare, 0)}. Cleaning removes them; the rest of the
-                distribution is unchanged.
+                In the raw file the largest &ldquo;occupation&rdquo; was literally &ldquo;NA&rdquo; —{" "}
+                {count(c.relabelledOccupations)} heads with no job. It now reads &ldquo;Unemployed&rdquo;
+                instead of looking like missing data.
               </>
             }
           >
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={c.histogram} margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
-                <CartesianGrid vertical={false} stroke={PH.grid} />
-                <XAxis dataKey="bin" tick={{ ...axis, fontSize: 11 }} interval={0} angle={-30} textAnchor="end" height={50} />
-                <YAxis tick={axis} tickFormatter={(v) => count(Number(v))} width={56} />
-                <Tooltip {...TOOLTIP} formatter={(v) => count(Number(v))} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="raw" name="Raw" fill={PH.raw}>
-                  {c.histogram.map((b) => (
-                    <Cell key={b.bin} fill={b.bin === OVERFLOW_BIN ? PH.red : PH.raw} />
-                  ))}
-                </Bar>
-                <Bar dataKey="clean" name="Cleaned" fill={PH.blue} />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartCard>
-
-          {/* Removal rules */}
-          <ChartCard
-            title={`${count(totalRemoved)} invalid households removed`}
-            subtitle="Rows that cannot be true, by the rule that caught them"
-            insight="Each rule flags a record that contradicts itself — these are data-entry errors, not unusual households."
-          >
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart
-                data={removed}
-                layout="vertical"
-                margin={{ left: 8, right: 32, top: 4, bottom: 4 }}
-              >
-                <CartesianGrid horizontal={false} stroke={PH.grid} />
-                <XAxis type="number" tick={axis} allowDecimals={false} />
-                <YAxis type="category" dataKey="rule" tick={{ ...axis, fontSize: 11 }} width={170} interval={0} />
-                <Tooltip {...TOOLTIP} formatter={(v) => count(Number(v))} />
-                <Bar dataKey="count" name="Rows removed" fill={PH.red} barSize={22} label={{ position: "right", fontSize: 12, fill: PH.ink }} />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="grid gap-6 px-2 sm:grid-cols-2">
+              <OccupationList title="Raw" items={c.topOccupationsRaw} />
+              <OccupationList title="Cleaned" items={c.topOccupationsClean} />
+            </div>
           </ChartCard>
         </div>
 
-        {/* Small facts */}
-        <div className="mt-6 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
-          <div className="bg-paper p-5">
-            <p className="text-2xl font-bold tabular-nums">
-              {c.education.raw} <span className="text-muted">→</span>{" "}
-              <span className="text-ph-blue">{c.education.clean}</span>
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              education categories — a 46-bar chart becomes readable, and duplicates like
-              &ldquo;Engineering trades&rdquo; / &ldquo;Engineering Trades&rdquo; merge
-            </p>
-          </div>
-          <div className="bg-paper p-5">
-            <p className="text-2xl font-bold tabular-nums">
-              {pct(c.avgFoodShare.raw)} <span className="text-muted">→</span>{" "}
-              <span className="text-ph-blue">{pct(c.avgFoodShare.clean)}</span>
-            </p>
-            <p className="mt-1 text-sm text-muted">national average food share</p>
-          </div>
-          <div className="bg-paper p-5">
-            <p className="text-2xl font-bold tabular-nums">{c.regionLabelsFixed.length}</p>
-            <p className="mt-1 text-sm text-muted">
-              region labels fixed:{" "}
-              {c.regionLabelsFixed.map((l, i) => (
-                <span key={l}>
-                  {i > 0 && ", "}
-                  <code className="rounded bg-wash px-1">&ldquo;{l}&rdquo;</code>
-                </span>
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+          {/* Removed columns */}
+          <ChartCard
+            title={`${columnsRemoved} columns removed`}
+            subtitle="Dropped because they are outside an income-and-spending study"
+          >
+            <div className="space-y-5 px-2">
+              {c.removedColumnGroups.map((g) => (
+                <div key={g.group}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="font-semibold">{g.group}</p>
+                    <p className="text-sm tabular-nums text-muted">{g.columns.length}</p>
+                  </div>
+                  <p className="text-sm text-muted">{g.reason}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {g.columns.map((col) => (
+                      <span key={col} className="rounded border border-line bg-paper px-2 py-0.5 text-xs">
+                        {col}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               ))}
-            </p>
-          </div>
+            </div>
+          </ChartCard>
+
+          {/* Validation checks */}
+          <ChartCard
+            title="Row checks"
+            subtitle="Records are removed only if they fail one of these"
+            insight={
+              rowsRemoved === 0
+                ? "Every household in this file passed — the cleaning keeps all records."
+                : `${count(rowsRemoved)} households failed a check and were removed.`
+            }
+          >
+            <ul className="space-y-3 px-2">
+              {removed.map((r) => (
+                <li key={r.rule} className="flex items-center gap-3 text-sm">
+                  <CircleCheck
+                    className={`h-5 w-5 shrink-0 ${r.count ? "text-ph-red" : "text-ph-blue"}`}
+                    strokeWidth={1.75}
+                  />
+                  <span className="flex-1">{r.rule}</span>
+                  <span className="tabular-nums text-muted">
+                    {r.count ? `${count(r.count)} removed` : "0 removed"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </ChartCard>
         </div>
       </div>
     </section>

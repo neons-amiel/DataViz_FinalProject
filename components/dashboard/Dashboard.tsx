@@ -16,7 +16,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Home, Wallet, Utensils, Tractor, RotateCcw } from "lucide-react";
+import { Home, Wallet, Utensils, Users, RotateCcw } from "lucide-react";
 import ChartCard from "./ChartCard";
 import { TOOLTIP, MixTooltip } from "./tooltip";
 import RangeSlider from "./RangeSlider";
@@ -30,14 +30,14 @@ import {
   SPENDING_CATEGORIES,
   applyFilters,
   byHeadAge,
-  foodShareByBracket,
+  foodShareByClass,
   incomeByEducation,
   incomeByRegion,
   kpis,
-  spendingMixByBracket,
+  spendingMixByClass,
   type Filters,
 } from "@/lib/aggregate";
-import { ISLAND_COLORS, PH, SPENDING_COLORS, count, peso, pesoShort, pct, shortBracket } from "@/lib/format";
+import { ISLAND_COLORS, PH, SPENDING_COLORS, count, peso, pesoShort, pct, shortClass } from "@/lib/format";
 
 const axis = { fontSize: 12, fill: PH.muted };
 
@@ -50,9 +50,9 @@ export default function Dashboard({ rows }: { rows: CleanRow[] }) {
     const f = applyFilters(rows, deferred);
     return {
       kpi: kpis(f),
-      engel: foodShareByBracket(f),
+      engel: foodShareByClass(f),
       regions: incomeByRegion(f),
-      mix: spendingMixByBracket(f),
+      mix: spendingMixByClass(f),
       age: byHeadAge(f),
       education: incomeByEducation(f),
     };
@@ -133,8 +133,8 @@ export default function Dashboard({ rows }: { rows: CleanRow[] }) {
             {[
               { icon: Home, label: "Households", value: count(view.kpi.households) },
               { icon: Wallet, label: "Median monthly income", value: peso(view.kpi.medianIncome) },
-              { icon: Utensils, label: "Average food share", value: pct(view.kpi.avgFoodShare) },
-              { icon: Tractor, label: "Agricultural households", value: pct(view.kpi.agriShare) },
+              { icon: Utensils, label: "Median food share", value: pct(view.kpi.medianFoodShare) },
+              { icon: Users, label: "Poor households (PSA class)", value: pct(view.kpi.poorShare) },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="bg-paper p-5">
                 <div className="flex items-center gap-2 text-sm text-muted">
@@ -156,13 +156,13 @@ export default function Dashboard({ rows }: { rows: CleanRow[] }) {
                 {/* Engel's law */}
                 <ChartCard
                   title="The poorer the household, the more goes to food"
-                  subtitle="Average food share of income, by monthly income bracket"
+                  subtitle="Median share of income spent on food, by PSA income class"
                   insight={
                     poorest && richest && poorest !== richest ? (
                       <>
-                        Households earning {poorest.bracket.toLowerCase()} spend{" "}
+                        A typical {shortClass(poorest.cls).toLowerCase()} household spends{" "}
                         <strong className="text-ink">{pct(poorest.foodShare, 0)}</strong> of income
-                        on food; those at {richest.bracket.toLowerCase()} spend{" "}
+                        on food; a typical {shortClass(richest.cls).toLowerCase()} household spends{" "}
                         <strong className="text-ink">{pct(richest.foodShare, 0)}</strong> — Engel&rsquo;s
                         law in Philippine data.
                       </>
@@ -172,14 +172,14 @@ export default function Dashboard({ rows }: { rows: CleanRow[] }) {
                   <ResponsiveContainer width="100%" height={300}>
                     <BarChart data={view.engel} margin={{ left: 8, right: 16, top: 16, bottom: 4 }}>
                       <CartesianGrid vertical={false} stroke={PH.grid} />
-                      <XAxis dataKey="bracket" tick={axis} interval={0} tickFormatter={shortBracket} />
+                      <XAxis dataKey="cls" tick={axis} interval={0} tickFormatter={shortClass} />
                       <YAxis tick={axis} tickFormatter={(v) => pct(Number(v), 0)} width={48} />
-                      <Tooltip {...TOOLTIP} formatter={(v) => pct(Number(v))} labelFormatter={(l) => `Monthly income: ${shortBracket(l)}`} />
+                      <Tooltip {...TOOLTIP} formatter={(v) => pct(Number(v))} labelFormatter={(l) => String(l)} />
                       <ReferenceLine
-                        y={view.kpi.avgFoodShare}
+                        y={view.kpi.medianFoodShare}
                         stroke={PH.red}
                         strokeDasharray="4 4"
-                        label={{ value: "Average", position: "insideTopRight", fontSize: 11, fill: PH.red }}
+                        label={{ value: "Overall median", position: "insideTopRight", fontSize: 11, fill: PH.red }}
                       />
                       <Bar dataKey="foodShare" name="Food share" fill={PH.blue} />
                     </BarChart>
@@ -189,13 +189,13 @@ export default function Dashboard({ rows }: { rows: CleanRow[] }) {
                 {/* Spending mix */}
                 <ChartCard
                   title="Where the money goes"
-                  subtitle="Share of total spending by category, per income bracket"
+                  subtitle="Share of total spending by category, per PSA income class"
                   insight="As income rises, food shrinks as a share of spending while transport, education and housing grow."
                 >
                   <ResponsiveContainer width="100%" height={300}>
                     <BarChart data={view.mix} margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
                       <CartesianGrid vertical={false} stroke={PH.grid} />
-                      <XAxis dataKey="bracket" tick={axis} interval={0} tickFormatter={shortBracket} />
+                      <XAxis dataKey="cls" tick={axis} interval={0} tickFormatter={shortClass} />
                       <YAxis
                         tick={axis}
                         tickFormatter={(v) => pct(Number(v), 0)}
@@ -220,7 +220,7 @@ export default function Dashboard({ rows }: { rows: CleanRow[] }) {
               <ChartCard
                 className="mt-6"
                 title="Income and food share across the household head's life"
-                subtitle="Median monthly income and average food share by age of household head — drag the slider below the chart to zoom into an age range"
+                subtitle="Median monthly income and median food share by age of household head — drag the slider below the chart to zoom into an age range"
                 insight="Thin age groups (very young or very old heads) have few households, so their lines are noisier."
               >
                 <ResponsiveContainer width="100%" height={340}>
@@ -294,7 +294,11 @@ export default function Dashboard({ rows }: { rows: CleanRow[] }) {
                       <CartesianGrid horizontal={false} stroke={PH.grid} />
                       <XAxis type="number" tick={axis} tickFormatter={(v) => pesoShort(Number(v))} />
                       <YAxis type="category" dataKey="region" tick={axis} width={140} interval={0} />
-                      <Tooltip {...TOOLTIP} formatter={(v) => peso(Number(v))} />
+                      <Tooltip
+                        {...TOOLTIP}
+                        formatter={(v) => peso(Number(v))}
+                        labelFormatter={(l) => view.regions.find((r) => r.region === l)?.name ?? String(l)}
+                      />
                       <Bar dataKey="medianIncome" name="Median monthly income" barSize={14}>
                         {view.regions.map((r) => (
                           <Cell key={r.region} fill={ISLAND_COLORS[r.island]} />
@@ -307,7 +311,7 @@ export default function Dashboard({ rows }: { rows: CleanRow[] }) {
                 {/* Education */}
                 <ChartCard
                   title="Median monthly income by head's education"
-                  subtitle="The 9 grouped levels (from 46 raw values)"
+                  subtitle="The 46 survey values grouped into 9 levels for this chart"
                 >
                   <ResponsiveContainer width="100%" height={Math.max(220, view.regions.length * 26)}>
                     <BarChart

@@ -41,13 +41,14 @@ export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 
 export const count = (v: number) => Math.round(v).toLocaleString("en-PH");
 
-/** Short axis labels for the monthly income brackets ("10k-19,999" → "10–20k"). */
-const BRACKET_SHORT: Record<string, string> = {
-  "Below 10k": "<10k",
-  "10k-19,999": "10–20k",
-  "20k-39,999": "20–40k",
-  "40k-69,999": "40–70k",
-  "70k-119,999": "70–120k",
-  "120k and above": "120k+",
+/** Short axis labels for the PSA income classes ("Lower middle-income class" → "Lower-mid"). */
+const CLASS_SHORT: Record<string, string> = {
+  Poor: "Poor",
+  "Low-income class": "Low",
+  "Lower middle-income class": "Lower-mid",
+  "Middle middle-income class": "Middle",
+  "Upper middle-income class": "Upper-mid",
+  "Upper-income class": "Upper",
+  Rich: "Rich",
 };
-export const shortBracket = (v: unknown) => BRACKET_SHORT[String(v)] ?? String(v);
+export const shortClass = (v: unknown) => CLASS_SHORT[String(v)] ?? String(v);
