@@ -34,21 +34,35 @@ const incomeBands = [
 ] as const;
 
 const incomeField = "Total Household Income";
+const foodField = "Total Food Expenditure";
+const familySizeField = "Total Number of Family members";
+const employedField = "Total number of family members employed";
+const youngChildrenField = "Members with age less than 5 year old";
+const olderChildrenField = "Members with age 5 - 17 years old";
+const incomeSourceField = "Main Source of Income";
 const educationField = "Household Head Highest Grade Completed";
 const occupationField = "Household Head Occupation";
+const workerClassField = "Household Head Class of Worker";
+
+const textCorrections = new Map<string, ReadonlyMap<string, string>>([
+  [incomeSourceField, new Map([["Enterpreneurial Activities", "Entrepreneurial Activities"]])],
+  [educationField, new Map([["Engineering and Engineering trades Programs", "Engineering and Engineering Trades Programs"]])],
+  [occupationField, new Map([["NA", "Unemployed"]])],
+  [workerClassField, new Map([["Self-employed wihout any employee", "Self-employed without any employee"]])],
+]);
 
 const surveyFields = [
   [incomeField, "integer"],
-  ["Main Source of Income", "text"],
+  [incomeSourceField, "text"],
   ["Household Head Age", "integer"],
   [educationField, "text"],
   ["Household Head Job or Business Indicator", "text"],
   [occupationField, "text"],
-  ["Household Head Class of Worker", "text"],
+  [workerClassField, "text"],
   ["Type of Household", "text"],
-  ["Total Number of Family members", "integer"],
-  ["Total number of family members employed", "integer"],
-  ["Total Food Expenditure", "integer"],
+  [familySizeField, "integer"],
+  [employedField, "integer"],
+  [foodField, "integer"],
   ["Total Rice Expenditure", "integer"],
   ["Meat Expenditure", "integer"],
   ["Bread and Cereals Expenditure", "integer"],
@@ -119,7 +133,12 @@ export async function cleanFIES(file: File): Promise<CleanRow[]> {
     throw new Error("The FIES CSV contains duplicate column names.");
   }
 
-  const requiredFields = ["Region", ...surveyFields.map(([field]) => field)];
+  const requiredFields = [
+    "Region",
+    ...surveyFields.map(([field]) => field),
+    youngChildrenField,
+    olderChildrenField,
+  ];
   const missingFields = requiredFields.filter((field) => !headerNames.has(field));
   if (missingFields.length > 0) {
     throw new Error(`Missing required FIES columns: ${missingFields.join(", ")}`);
@@ -129,6 +148,8 @@ export async function cleanFIES(file: File): Promise<CleanRow[]> {
   const incomeIndex = headers.indexOf(incomeField);
   const educationIndex = headers.indexOf(educationField);
   const occupationIndex = headers.indexOf(occupationField);
+  const youngChildrenIndex = headers.indexOf(youngChildrenField);
+  const olderChildrenIndex = headers.indexOf(olderChildrenField);
   const outputFields = surveyFields.map(([field, type]) => ({
     field,
     type,
@@ -153,11 +174,11 @@ export async function cleanFIES(file: File): Promise<CleanRow[]> {
     const band = incomeBands.find(([min, max]) => income >= min && income < max);
     if (!band) continue;
 
-    const occupation = row[occupationIndex];
-    if (!row[educationIndex].trim() || !occupation.trim()) continue;
+    if (!row[educationIndex].trim() || !row[occupationIndex].trim()) continue;
 
     const [islandGroup, regionName] = region;
     const cleaned: CleanRow = {
+      "Food Expenditure Flag": "Valid",
       "Island Group": islandGroup,
       "Region Code": regionCode,
       "Region Name": regionName,
@@ -168,13 +189,28 @@ export async function cleanFIES(file: File): Promise<CleanRow[]> {
       const value = row[fieldIndex];
       if (field === incomeField) {
         cleaned[field] = income;
-      } else if (field === occupationField && occupation === "NA") {
-        cleaned[field] = "Unemployed";
       } else if (type === "integer") {
         cleaned[field] = parseInteger(value);
       } else {
-        cleaned[field] = value.trim() ? value : null;
+        cleaned[field] = value.trim() ? (textCorrections.get(field)?.get(value) ?? value) : null;
       }
+    }
+
+    const familySize = cleaned[familySizeField];
+    const employed = cleaned[employedField];
+    if (typeof familySize === "number") {
+      if (typeof employed === "number" && employed > familySize) continue;
+
+      const youngChildren = parseInteger(row[youngChildrenIndex]);
+      const olderChildren = parseInteger(row[olderChildrenIndex]);
+      if (youngChildren !== null && olderChildren !== null && youngChildren + olderChildren > familySize) {
+        continue;
+      }
+    }
+
+    const food = cleaned[foodField];
+    if (typeof food === "number" && food > income) {
+      cleaned["Food Expenditure Flag"] = "Flagged";
     }
 
     cleanedRows.push(cleaned);
