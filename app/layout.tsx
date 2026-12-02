@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Public_Sans } from "next/font/google";
 import DataProvider from "@/components/DataProvider";
 import Sidebar from "@/components/Sidebar";
+import StoryProvider from "@/components/story/StoryContext";
 import "./globals.css";
+import "./story.css";
 
 const publicSans = Public_Sans({
   subsets: ["latin"],
@@ -23,10 +25,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={publicSans.variable}>
       <body className="font-sans antialiased">
         <DataProvider>
-          <div className="md:flex">
-            <Sidebar />
-            <main className="min-h-screen min-w-0 flex-1">{children}</main>
-          </div>
+          <StoryProvider>
+            <div className="md:flex">
+              <Sidebar />
+              <main className="min-h-screen min-w-0 flex-1">{children}</main>
+            </div>
+          </StoryProvider>
         </DataProvider>
       </body>
     </html>

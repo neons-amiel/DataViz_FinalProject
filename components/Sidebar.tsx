@@ -9,19 +9,22 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   BookOpen,
+  Newspaper,
   FileSpreadsheet,
   Menu,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { useData } from "./DataProvider";
+import { CHAPTERS } from "@/lib/story";
 
-type NavItem = { href: string; label: string; icon: LucideIcon; needsData?: boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon; needsData?: boolean; chapters?: boolean };
 
 const NAV: NavItem[] = [
   { href: "/", label: "Home", icon: House },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, needsData: true },
+  { href: "/story/1", label: "The Story", icon: Newspaper, needsData: true, chapters: true },
   { href: "/compare", label: "Original vs Cleaned", icon: GitCompareArrows, needsData: true },
-  { href: "/dashboard", label: "Main Dashboard", icon: LayoutDashboard, needsData: true },
   { href: "/how-it-works", label: "How it Works", icon: BookOpen },
 ];
 
@@ -46,10 +49,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Brand />
       </div>
 
-      <nav className="flex-1 px-2">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-2">
         <ul className="space-y-1">
-          {NAV.map(({ href, label, icon: Icon, needsData }) => {
-            const active = pathname === href;
+          {NAV.map(({ href, label, icon: Icon, needsData, chapters }) => {
+            const active = chapters ? pathname.startsWith("/story") : pathname === href;
             const waiting = needsData && !data;
             return (
               <li key={href}>
@@ -70,6 +73,28 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     </span>
                   )}
                 </Link>
+                {chapters && data && (
+                  <ol className="mb-1 ml-5 mt-1 space-y-0.5 border-l border-white/25 pl-2">
+                    {CHAPTERS.map((c, i) => {
+                      const href = `/story/${i + 1}`;
+                      const on = pathname === href;
+                      return (
+                        <li key={c.title}>
+                          <Link
+                            href={href}
+                            onClick={onNavigate}
+                            className={`flex gap-2 rounded px-2 py-1 text-[12.5px] leading-snug transition-colors ${
+                              on ? "bg-white font-semibold text-ph-blue" : "text-white/80 hover:bg-ph-blue-dark hover:text-white"
+                            }`}
+                          >
+                            <span className={`w-4 shrink-0 tabular-nums ${on ? "text-ph-red" : "text-ph-gold"}`}>{i + 1}</span>
+                            <span>{c.title}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
               </li>
             );
           })}
