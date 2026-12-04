@@ -1,22 +1,28 @@
 /**
  * cleanFIES.ts — the automated version of the Tableau Prep flow
- * (Dataset_Cleaning.tflx) that produced DataSet_Updated.csv.
+ * (Finals-Dataset-Cleaning.tflx) that produced DataCleaned.csv.
  *
  * Input:  raw rows from Papa Parse (header: true).
- * Output: the 35-column cleaned table, plus a step-by-step log for the UI.
+ * Output: the 36-column cleaned table, plus a step-by-step log for the UI.
+ *
+ * Checked against the workbook's DataCleaned.csv: on the original FIES file
+ * this gives the same 41,470 rows with identical values.
  *
  * Steps run in the same order as the Tableau flow.
  */
 
 import {
   CLEAN_COLUMNS,
+  FOOD_FLAG,
   INCOME_CLASSES,
   RAW,
   REGIONS,
   REMOVED_COLUMN_GROUPS,
   REQUIRED_RAW_COLUMNS,
   SURVEY_FIELDS,
+  TEXT_FIXES,
   regionCode,
+  type FoodFlag,
   type CleanRow,
   type RawRow,
 } from "./fies";
@@ -30,7 +36,7 @@ export type StepLog = {
   removed?: number;
 };
 
-/** Rows dropped by each check (all zero for the reference FIES file). */
+/** Rows dropped by each check. */
 export type RemovalBreakdown = { rule: string; count: number }[];
 
 export type CleanResult = {
@@ -61,7 +67,15 @@ const isBlank = (v: string | undefined) => !(v ?? "").trim();
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
 /** Working row: raw text plus the fields the flow adds. */
-type Row = { raw: RawRow; code: string; island?: string; regionName?: string; income?: number; incomeClass?: string };
+type Row = {
+  raw: RawRow;
+  code: string;
+  island?: string;
+  regionName?: string;
+  income?: number;
+  incomeClass?: string;
+  flag?: FoodFlag;
+};
 
 export function cleanFIES(rawRows: RawRow[], headers?: string[]): CleanResult {
   const log: StepLog[] = [];
@@ -100,6 +114,23 @@ export function cleanFIES(rawRows: RawRow[], headers?: string[]): CleanResult {
   log.push({
     step: "Relabel missing occupation",
     detail: `${plural(relabelled, "household head")} with occupation "NA" relabelled "Unemployed".`,
+  });
+
+  // 5b. Fix misspelled category labels
+  let fixed = 0;
+  for (const r of rows) {
+    for (const [column, from, to] of TEXT_FIXES) {
+      if (r.raw[column] === from) {
+        r.raw[column] = to;
+        fixed++;
+      }
+    }
+  }
+  log.push({
+    step: "Fix category spelling",
+    detail:
+      `"Enterpreneurial" → "Entrepreneurial", "wihout" → "without", "Engineering trades" → "Engineering Trades"` +
+      ` (${plural(fixed, "value")} corrected).`,
   });
 
   // 6. Join region lookup → Island Group, Region Name (inner join)
@@ -149,9 +180,48 @@ export function cleanFIES(rawRows: RawRow[], headers?: string[]): CleanResult {
     removed: blanks || undefined,
   });
 
-  // 9. Select & order columns
+  // 9. Remove households whose member counts don't add up
+  const n = (r: Row, c: string) => parseInteger(r.raw[c]);
+  const beforeSize = rows.length;
+  rows = rows.filter((r) => {
+    const members = n(r, RAW.members);
+    const employed = n(r, RAW.employed);
+    return members === null || employed === null || employed <= members;
+  });
+  const tooManyEmployed = beforeSize - rows.length;
+  const beforeKids = rows.length;
+  rows = rows.filter((r) => {
+    const members = n(r, RAW.members);
+    const kids = (n(r, RAW.under5) ?? 0) + (n(r, RAW.age5to17) ?? 0);
+    return members === null || kids <= members;
+  });
+  const tooManyKids = beforeKids - rows.length;
+  log.push({
+    step: "Remove inconsistent household sizes",
+    detail:
+      tooManyEmployed + tooManyKids
+        ? `${plural(tooManyEmployed, "row")} with more employed members than family members, and ` +
+          `${plural(tooManyKids, "row")} with more children (under 18) than family members, removed.`
+        : "Every household's member counts add up — no rows removed.",
+    removed: tooManyEmployed + tooManyKids || undefined,
+  });
+
+  // 10. Flag households that spend more on food than they earn
+  let flagged = 0;
+  for (const r of rows) {
+    const food = parseInteger(r.raw[RAW.food]);
+    r.flag = food !== null && food > r.income! ? "Flagged" : "Valid";
+    if (r.flag === "Flagged") flagged++;
+  }
+  log.push({
+    step: "Flag food spending above income",
+    detail: `New column "${FOOD_FLAG}": ${plural(flagged, "household")} spending more on food than their income marked "Flagged" (kept, not removed).`,
+  });
+
+  // 11. Select & order columns
   const clean = rows.map((r) => {
     const out = {
+      [FOOD_FLAG]: r.flag!,
       "Island Group": r.island!,
       "Region Code": r.code,
       "Region Name": r.regionName!,
@@ -177,6 +247,8 @@ export function cleanFIES(rawRows: RawRow[], headers?: string[]): CleanResult {
       { rule: "Unknown region", count: unknownRegion },
       { rule: "Missing or out-of-range income", count: badIncome },
       { rule: "Blank education or occupation", count: blanks },
+      { rule: "More employed members than family members", count: tooManyEmployed },
+      { rule: "More children than family members", count: tooManyKids },
     ],
     inputRows: rawRows.length,
   };
@@ -190,7 +262,7 @@ export function formatValue(v: string | number | null): string {
   return v === null ? "" : String(v);
 }
 
-/** Cleaned rows → CSV text in the same layout as DataSet_Updated.csv. */
+/** Cleaned rows → CSV text in the same layout as DataCleaned.csv. */
 export function toCSV(rows: CleanRow[]): string {
   const esc = (s: string) => (/[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
   const lines = [CLEAN_COLUMNS.map(esc).join(",")];

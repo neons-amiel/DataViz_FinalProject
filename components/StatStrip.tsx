@@ -1,6 +1,6 @@
 const stats = [
-  { value: "41,544", label: "households in, 41,544 out" },
-  { value: "60 → 35", label: "columns kept for analysis" },
+  { value: "41,470", label: "households out of 41,544 (74 inconsistent rows removed)" },
+  { value: "60 → 36", label: "columns kept for analysis" },
   { value: "17", label: "regions, 3 island groups" },
   { value: "7", label: "PSA income classes added" },
 ];

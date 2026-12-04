@@ -8,6 +8,7 @@ import {
   Empty,
   Legend,
   MultiBars,
+  NestedBars,
   ValueBars,
   cents,
   count,
@@ -345,15 +346,14 @@ function Chapter4({ items }: { items: ClassSummary[] }) {
           <ValueBars items={items} value={(g) => g.food} max={niceMax(Math.max(...items.map((g) => g.food)))} format={money} color="var(--gold-dark)" />
         </Block>
         <Block title="Food and rice burden" subtitle="Median share of household income">
-          <MultiBars
+          <NestedBars
             items={items}
-            series={[
-              ["Food", (g) => g.foodBurden, "var(--red)"],
-              ["Rice", (g) => g.riceBurden, "var(--gold-dark)"],
-            ]}
+            outer={["Food", (g) => g.foodBurden, "var(--red)"]}
+            inner={["Rice", (g) => g.riceBurden, "var(--gold)"]}
             max={niceMax(Math.max(...items.map((g) => g.foodBurden)))}
             format={percent}
           />
+          <Legend items={[["Food (whole bar)", "var(--red)"], ["Rice (part of food)", "var(--gold)"]]} />
         </Block>
       </div>
     </>

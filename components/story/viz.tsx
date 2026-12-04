@@ -142,6 +142,56 @@ export function MultiBars<T extends Item>({
   );
 }
 
+/**
+ * One full-width bar per class for a part-of-whole pair (e.g. rice within food):
+ * the outer bar is the total share, the inner segment the part. Name and values
+ * sit above the bar so it gets the whole width, even in a half-width column.
+ */
+export function NestedBars<T extends Item>({
+  items,
+  outer,
+  inner,
+  max,
+  format,
+}: {
+  items: T[];
+  outer: [string, (t: T) => number, string];
+  inner: [string, (t: T) => number, string];
+  max: number;
+  format: (v: number) => string;
+}) {
+  const pct = (v: number) => (Number.isFinite(v) && max > 0 ? Math.max(0, Math.min(100, (100 * v) / max)) : 0);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
+  return (
+    <div className="nest-table">
+      {items.map((t) => {
+        const o = outer[1](t);
+        const i = inner[1](t);
+        return (
+          <div key={t.cls} className="nest-row" role="group" aria-label={`${t.cls}: ${outer[0]} ${format(o)}, ${inner[0]} ${format(i)}`}>
+            <div className="nest-head">
+              <ClassName name={t.cls} color={t.color} />
+              <span className="nest-values">
+                <span style={{ "--series": outer[2] } as CSSProperties}>{outer[0]} <b>{format(o)}</b></span>
+                <span style={{ "--series": inner[2] } as CSSProperties}>{inner[0]} <b>{format(i)}</b></span>
+              </span>
+            </div>
+            <div className="nest-track" aria-hidden>
+              <span className="nest-outer" style={{ width: `${pct(o)}%`, background: outer[2] }} />
+              <span className="nest-inner" style={{ width: `${pct(Math.min(i, o))}%`, background: inner[2] }} />
+            </div>
+          </div>
+        );
+      })}
+      <div className="nest-axis" aria-hidden>
+        {ticks.map((v) => (
+          <span key={v} style={{ left: `${pct(v)}%` }}>{format(v).replace(".0%", "%")}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Rounds a max up to a tidy number so bars leave a little headroom. */
 export function niceMax(v: number): number {
   if (!Number.isFinite(v) || v <= 0) return 1;

@@ -8,21 +8,27 @@ import {
   Layers,
   Funnel,
   ListOrdered,
+  SpellCheck,
+  Users,
+  Flag,
   type LucideIcon,
 } from "lucide-react";
 
 type Step = { icon: LucideIcon; name: string; detail: string };
 
 const steps: Step[] = [
-  { icon: ShieldCheck, name: "Validate schema", detail: "Stop early if any of the 32 required FIES columns are missing." },
+  { icon: ShieldCheck, name: "Validate schema", detail: "Stop early if any of the 34 required FIES columns are missing." },
   { icon: Scissors, name: "Split region", detail: "“IVA - CALABARZON” → Region Code “IVA”; stray spaces trimmed." },
   { icon: Columns3, name: "Remove irrelevant columns", detail: "Housing, utilities & appliances, kid counts and the agricultural flag." },
   { icon: UserX, name: "Remove head sex & marital status", detail: "Not used in the income-and-spending analysis." },
   { icon: Briefcase, name: "Relabel missing occupation", detail: "Occupation “NA” becomes “Unemployed”." },
+  { icon: SpellCheck, name: "Fix category spelling", detail: "“Enterpreneurial”, “wihout” and “Engineering trades” corrected." },
   { icon: MapIcon, name: "Add Island Group & Region Name", detail: "Join to PSA's 17-region list — fixes “Zasmboanga”, expands “NCR”, “CAR”, “ARMM”." },
   { icon: Layers, name: "Add income classification", detail: "Join yearly income to PSA's 7 classes, Poor to Rich." },
   { icon: Funnel, name: "Remove blank education / occupation", detail: "Rows missing either value are dropped." },
-  { icon: ListOrdered, name: "Select & order columns", detail: "35 columns in a fixed order — the same layout as DataSet_Updated.csv." },
+  { icon: Users, name: "Remove inconsistent household sizes", detail: "Rows with more employed members, or more children, than family members are dropped." },
+  { icon: Flag, name: "Flag food spending above income", detail: "New “Food Expenditure Flag” column: “Flagged” or “Valid”. Flagged rows are kept." },
+  { icon: ListOrdered, name: "Select & order columns", detail: "36 columns in a fixed order — the same layout as DataCleaned.csv." },
 ];
 
 export default function PipelineSteps() {

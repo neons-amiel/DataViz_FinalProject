@@ -2,8 +2,8 @@
  * fies.ts — column names, lookup tables and category orders for the
  * Family Income and Expenditure Survey (FIES) dataset.
  *
- * The cleaning follows the Tableau Prep flow (Dataset_Cleaning.tflx) and
- * produces DataSet_Updated.csv.
+ * The cleaning follows the Tableau Prep flow (Finals-Dataset-Cleaning.tflx)
+ * and produces DataCleaned.csv — the file the Tableau workbook uses.
  */
 
 /** A row exactly as Papa Parse reads it from the raw CSV (header: true). */
@@ -20,6 +20,10 @@ export const RAW = {
   age: "Household Head Age",
   education: "Household Head Highest Grade Completed",
   occupation: "Household Head Occupation",
+  members: "Total Number of Family members",
+  employed: "Total number of family members employed",
+  under5: "Members with age less than 5 year old",
+  age5to17: "Members with age 5 - 17 years old",
 } as const;
 
 /** Columns kept from the raw file, in output order, with their type. */
@@ -60,7 +64,28 @@ export const SURVEY_FIELDS = [
 export type SurveyField = (typeof SURVEY_FIELDS)[number][0];
 
 /** Every raw column the pipeline needs. Uploads missing any of these are rejected. */
-export const REQUIRED_RAW_COLUMNS: string[] = [RAW.region, ...SURVEY_FIELDS.map(([f]) => f)];
+export const REQUIRED_RAW_COLUMNS: string[] = [
+  RAW.region,
+  ...SURVEY_FIELDS.map(([f]) => f),
+  // Dropped from the output, but needed for the household-size check
+  RAW.under5,
+  RAW.age5to17,
+];
+
+/** Spelling fixes the flow applies to category labels: column → [raw, fixed][]. */
+export const TEXT_FIXES: [column: string, from: string, to: string][] = [
+  ["Main Source of Income", "Enterpreneurial Activities", "Entrepreneurial Activities"],
+  ["Household Head Class of Worker", "Self-employed wihout any employee", "Self-employed without any employee"],
+  [
+    "Household Head Highest Grade Completed",
+    "Engineering and Engineering trades Programs",
+    "Engineering and Engineering Trades Programs",
+  ],
+];
+
+/** Added column: "Flagged" when a household's food spending is above its income. */
+export const FOOD_FLAG = "Food Expenditure Flag";
+export type FoodFlag = "Valid" | "Flagged";
 
 /** Raw columns dropped by the flow, grouped by why they were dropped. */
 export const REMOVED_COLUMN_GROUPS: { group: string; reason: string; columns: string[] }[] = [
@@ -118,10 +143,11 @@ export const REMOVED_COLUMN_GROUPS: { group: string; reason: string; columns: st
 ];
 
 /* ------------------------------------------------------------------ */
-/* Cleaned output: the 35 columns of DataSet_Updated.csv               */
+/* Cleaned output: the 36 columns of DataCleaned.csv                   */
 /* ------------------------------------------------------------------ */
 
 export const CLEAN_COLUMNS = [
+  FOOD_FLAG,
   "Island Group",
   "Region Code",
   "Region Name",
@@ -129,7 +155,7 @@ export const CLEAN_COLUMNS = [
   ...SURVEY_FIELDS.map(([f]) => f),
 ] as const;
 
-export type CleanColumn = "Island Group" | "Region Code" | "Region Name" | "Income classification" | SurveyField;
+export type CleanColumn = typeof FOOD_FLAG | "Island Group" | "Region Code" | "Region Name" | "Income classification" | SurveyField;
 export type CleanRow = Record<CleanColumn, string | number | null>;
 
 /* ------------------------------------------------------------------ */
